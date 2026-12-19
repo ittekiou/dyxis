@@ -94,6 +94,11 @@
   .card p { margin: 6px 0 0; font-size: 13px; color: var(--sub); overflow-wrap: anywhere; }
   .card .lag { color: var(--dim); font-size: 12px; }
   .card.missing { border-style: dashed; }
+  /* 巣の住所と、写すボタン（自分の札の「ほかの巣」に書くとき用） */
+  .card .addr { display: flex; align-items: center; gap: 8px; }
+  .card .addr span { flex: 1; min-width: 0; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
+  .card .addr button { flex: none; background: none; color: var(--sub); font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; cursor: pointer; white-space: nowrap; }
+  .card .addr button:hover { color: var(--blue); border-color: var(--blue); }
   /* リンク（札の links）：部屋の中の小さな案内 */
   .card .links { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .card .links a { color: var(--sub); font-size: 12px; text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; }
@@ -316,12 +321,28 @@
     if (!ls.length) return "";
     return `<p class="links">${ls.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title || l.url)}</a>`).join("")}</p>`;
   }
+  // 巣の住所と「住所をコピー」
+  function addrOf(url) {
+    return `<p class="addr"><span>${esc(url)}</span><button type="button" data-copy="${esc(url)}">住所をコピー</button></p>`;
+  }
+  document.getElementById("cards").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-copy]"); if (!b) return;
+    try {
+      await navigator.clipboard.writeText(b.dataset.copy);
+      b.textContent = "コピーしました";
+    } catch {
+      const r = document.createRange(); r.selectNodeContents(b.previousElementSibling);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      b.textContent = "選んだので手でコピー";
+    }
+    setTimeout(() => { b.textContent = "住所をコピー"; }, 2000);
+  });
   function cards() {
     const out = [];
     for (const n of nodes.values()) {
       if (isFar(n)) continue;
       if (!n.ok) {
-        out.push(`<div class="card missing"><a class="name" href="${esc(n.url)}">${esc(n.name)}</a><p>${n.unvisited ? "まだたどっていない巣" : "nest.json を取得できなかった"}</p><p class="lag">${esc(n.url)}</p>${news(n.url)}</div>`);
+        out.push(`<div class="card missing"><a class="name" href="${esc(n.url)}">${esc(n.name)}</a><p>${n.unvisited ? "まだたどっていない巣" : "nest.json を取得できなかった"}</p>${addrOf(n.url)}${news(n.url)}</div>`);
         continue;
       }
       const d = n.data;
@@ -333,7 +354,7 @@
       const outs = (d.nests || []).length;
       const toMap = n.url === START ? "" : `<a class="tomap" href="${esc(viewFrom(n.url))}" title="この巣から見た地図へ">🐜 この巣から見る</a>`;
       out.push(`<div class="card"><div class="head"><a class="name" href="${esc(pageOf(n.url))}">${esc(d.name)} ↗</a>${toMap}</div>
-        <p>${esc(d.about)}</p>${linksOf(d)}<p class="lag">${lag}</p><p class="lag">指している巣：${outs}</p>${news(n.url)}</div>`);
+        <p>${esc(d.about)}</p>${addrOf(n.url)}${linksOf(d)}<p class="lag">${lag}</p><p class="lag">指している巣：${outs}</p>${news(n.url)}</div>`);
     }
     document.getElementById("cards").innerHTML = out.join("");
     const far = [...nodes.values()].filter(isFar);
