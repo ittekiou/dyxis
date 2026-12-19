@@ -321,7 +321,7 @@
     for (const n of nodes.values()) {
       if (isFar(n)) continue;
       if (!n.ok) {
-        out.push(`<div class="card missing"><a class="name" href="${esc(n.url)}">${esc(n.name)}</a><p>${n.unvisited ? "まだたどっていない巣" : "nest.json を取得できなかった"}</p><p class="lag">${esc(n.url)}</p></div>`);
+        out.push(`<div class="card missing"><a class="name" href="${esc(n.url)}">${esc(n.name)}</a><p>${n.unvisited ? "まだたどっていない巣" : "nest.json を取得できなかった"}</p><p class="lag">${esc(n.url)}</p>${news(n.url)}</div>`);
         continue;
       }
       const d = n.data;
