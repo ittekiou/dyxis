@@ -128,7 +128,7 @@
     <div id="nests"></div>
     <div class="buttons">
       <button type="button" id="addNest">＋ ほかの巣を足す</button>
-      <button type="button" id="addDyXis">＋ 別荘 DyXis を足す</button>
+      <button type="button" id="addDyXis">＋ 最初の一軒に DyXis を足す</button>
     </div>
   </section>
 
@@ -187,7 +187,22 @@
     return row;
   }
   const addFeed = v => addRow("feeds", "title", "url", "フィードの名前（例：わたしのnote）", "RSSの住所（https://…）", v);
-  const addNest = v => addRow("nests", "name", "url", "巣の名前（例：DyXis）", "巣の住所（https://…/）", v);
+  // 住所だけ入れて名前が空なら、その巣の札から名前を写す（読めなければ、そのまま手で書いてもらう）
+  const addNest = v => {
+    const row = addRow("nests", "name", "url", "巣の名前（空けておくと、札から写します）", "巣の住所（https://…/）", v);
+    const [name, url] = row.querySelectorAll("input");
+    url.addEventListener("change", async () => {
+      const u = slash(url.value);
+      if (!u || name.value.trim()) return;
+      try {
+        const r = await fetch(u + "nest.json", { cache: "no-store" });
+        if (!r.ok) throw new Error(r.status);
+        const d = await r.json();
+        if (d.name && !name.value.trim() && slash(url.value) === u) { name.value = d.name; render(); }
+      } catch { say("その巣の札から名前を写せませんでした。住所を確かめるか、名前を手で書いてください。"); }
+    });
+    return row;
+  };
   const addLink = v => addRow("links", "title", "url", "リンクの名前（例：X｜@DyXis_）", "住所（https://…）", v);
 
   function rows(box) {
@@ -253,8 +268,8 @@
   $("addNest").addEventListener("click", () => addNest().querySelector("input").focus());
   $("addLink").addEventListener("click", () => addLink().querySelector("input").focus());
   $("addDyXis").addEventListener("click", () => {
-    if (rows("nests").some(n => slash(n.url) === DYXIS.url)) return say("別荘 DyXis はもう入っています。");
-    addNest([DYXIS.name, DYXIS.url]); say("別荘 DyXis を足しました。");
+    if (rows("nests").some(n => slash(n.url) === DYXIS.url)) return say("DyXis はもう入っています。");
+    addNest([DYXIS.name, DYXIS.url]); say("DyXis を足しました。");
   });
   $("addCommits").addEventListener("click", () => {
     const f = commitsFeed();
