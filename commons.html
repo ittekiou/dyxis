@@ -327,11 +327,18 @@
     }
     const far = [...parent.entries()].map(([u, f], i) => ({ u, t: ang.get(f), i })).sort((a, b) => a.t - b.t || a.i - b.i);
     if (far.length) {
-      const step = 2 * Math.PI / far.length;
-      let sx = 0, sy = 0;
-      far.forEach((k, i) => { sx += Math.cos(k.t - step * i); sy += Math.sin(k.t - step * i); });
-      const base = Math.atan2(sy, sx);
-      far.forEach((k, i) => { const a = base + step * i; pos.set(k.u, { x: CX + R2 * Math.cos(a), y: CY + R2 * Math.sin(a) }); });
+      // 親の向きにそのまま置き、近すぎるものだけ左右に押しひろげる（数が少ないときに遠くへ飛ばさない）
+      const gap = Math.min(2 * Math.PI / far.length, 0.24);
+      const t = far.map(k => k.t);
+      for (let it = 0; it < 60; it++) {
+        let moved = false;
+        for (let i = 1; i < t.length; i++) {
+          const d = t[i] - t[i - 1];
+          if (d < gap) { const push = (gap - d) / 2; t[i - 1] -= push; t[i] += push; moved = true; }
+        }
+        if (!moved) break;
+      }
+      far.forEach((k, i) => pos.set(k.u, { x: CX + R2 * Math.cos(t[i]), y: CY + R2 * Math.sin(t[i]) }));
     }
     const rest = list.filter(n => !pos.has(n.url));
     rest.forEach((n, i) => {
