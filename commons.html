@@ -215,9 +215,8 @@
   updated は自己申告の日付。表示の差は「記載された更新日から取得時点までの経過」。<br>
   巣のカードに並ぶ小さな札は、その巣が札に書いた「リンク」（札を持たない、ほかの場所）。<br>
   地図に大きく描くのは、起点と、起点が札に書いた巣（1段目）。その巣たちが書いた巣（2段目）は小さな 🐜 の丸で描き、その先は数だけ数える。新着を仕入れるのは1段目まで。<br>
-  「読む」は、起点をまんなかに、1段目・2段目を外へ同心円に並べた地図。「眺める」は、線を引き合うばねにして巣どうしを寄せた銀河で、開くたびに少し形が変わる。星は指で動かせる。<br>
-  DyXis は巣ではなく目印なので ✦ の星で描き、DyXis との線は薄くする。名前に SATO を持つ札は、便りを持たない町の入口として四角で描く。<br>
-  新着は、別荘が一日二回、各巣の feeds から仕入れたもの。「公開」は記事の側の時刻、「仕入れ」は別荘が取りに行った時刻。<br>
+  「読む」は、起点をまんなかに、1段目・2段目を外へ同心円に並べた地図。「眺める」は、線を引き合うばねにして巣どうしを寄せた銀河で、起点がまんなかに留まり、開くたびに少し形が変わる。星は指で動かせる。<br>
+  DyXis は巣ではなく目印なので ✦ の星で描き、DyXis との線は薄くする。名前に SATO を持つ札は、便りを持たない町の入口として四角で描く。<br>  新着は、別荘が一日二回、各巣の feeds から仕入れたもの。「公開」は記事の側の時刻、「仕入れ」は別荘が取りに行った時刻。<br>
   円の色は、仕入れた時点でいちばん新しい記事の公開がどれだけ前だったか。巣が動いたかどうかの目安で、誰かが読んだかどうかではない。</p>
   <nav class="site"><a href="./">入口</a> ・ <a href="guide.html">はじめての方へ</a> ・ <a href="maker.html">巣をつくる</a> ・ <b>地図（Commons）</b> ・ <a href="concept.html">基本構想</a> ・ <a href="NEST-SPEC.html">仕様案</a></nav>
   <p class="credit">この小さなしくみは、2026年11月、一狄翁と Echodemy の AI たち（綴音・響詠・謡理）が置きはじめました。だれのものでもありません。<br>
@@ -277,7 +276,7 @@
 
   const isFar = n => (n.depth || 0) >= 2;
   // DyXis は巣ではなく目印（北極星）。名前に SATO を持つ札は、町の入口（便りを持たない四角い札）
-  const STAR = norm(HOME);
+  const STAR = "https://ittekiou.github.io/dyxis/";   // 写した箱でも、星は DyXis（その箱の住所ではない）
   const isStar = n => n.url === STAR;
   const isGate = n => !isStar(n) && /SATO/.test(String(n.name || ""));
   const kindOf = n => isStar(n) ? "star" : isGate(n) ? "gate" : isFar(n) ? "far" : "nest";
@@ -390,8 +389,11 @@
         lc += " gatelbl";
       } else {
         shape = `<circle r="${r}"/>`;
-        if (k === "far" && !g) extra = `<text class="ant" y="5">🐜</text>`;
-        if (k === "nest" && !g && n.url !== START) extra = `<g class="tomap"><title>この巣から見た地図へ</title><circle class="badge" cx="25" cy="-25" r="11"/><text class="ant" x="25" y="-21">🐜</text></g>`;
+        if (k === "far") extra = g ? `<text class="ant" y="3" style="font-size:8px">🐜</text>` : `<text class="ant" y="5">🐜</text>`;
+        if (k === "nest" && n.url !== START) {
+          const b = g ? r * 0.75 : 25, br = g ? 8 : 11, fs = g ? " style=\"font-size:9px\"" : "";
+          extra = `<g class="tomap"><title>この巣から見た地図へ</title><circle class="badge" cx="${b}" cy="${-b}" r="${br}"/><text class="ant" x="${b}" y="${-b + (g ? 3 : 4)}"${fs}>🐜</text></g>`;
+        }
       }
       const style = k === "gate" ? ` style="--gc:${gateColor(n)}"` : "";
       nh += `<g class="${cls}" data-url="${esc(n.url)}"${style}><title>${esc(n.name)}\n${esc(n.url)}</title>${shape}<text class="${lc}">${esc(k === "star" ? "DyXis" : shortName(n))}</text>${extra}</g>`;
@@ -523,7 +525,7 @@
     if (VIEW !== "galaxy") return;
     const el = ev.target.closest(".node"); if (!el) return;
     const p = P.get(el.dataset.url), q = svgPt(ev);
-    drag = { el, p, dx: p.x - q.x, dy: p.y - q.y, sx: ev.clientX, sy: ev.clientY, moved: false };
+    drag = { el, target: ev.target, p, dx: p.x - q.x, dy: p.y - q.y, sx: ev.clientX, sy: ev.clientY, moved: false };
     p.fixed = true; el.setPointerCapture(ev.pointerId); ev.preventDefault();
   });
   svg.addEventListener("pointermove", ev => {
@@ -538,7 +540,7 @@
   const endDrag = () => {
     if (!drag) return;
     const d = drag; drag = null; d.p.fixed = !!d.p.pin;
-    if (!d.moved) go(d.el, null);
+    if (!d.moved) go(d.el, d.target);
   };
   svg.addEventListener("pointerup", endDrag);
   svg.addEventListener("pointercancel", () => { if (drag) { drag.p.fixed = !!drag.p.pin; drag = null; } });
