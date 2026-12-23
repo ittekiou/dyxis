@@ -108,6 +108,35 @@
   .news a { color: var(--fg); text-decoration: none; }
   .news a:hover { color: var(--blue); }
   .news .lag { display: block; }
+  /* 地図の見方の切り替え：読む（同心円）／眺める（銀河） */
+  #view { display: flex; justify-content: center; gap: 6px; margin: 4px 0 6px; }
+  #view button { background: none; color: var(--sub); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+  #view button[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); }
+  #map.galaxy { background: radial-gradient(ellipse at center, #0a1322 0%, #050a12 45%, #000 75%); border-radius: 14px; }
+  #sky circle { fill: #fff; }
+  .edge.light { stroke: var(--blue); stroke-opacity: .16; stroke-width: .8; }
+  .edge.gate { stroke-dasharray: 2 4; stroke-opacity: .75; }
+  /* DyXis は巣ではなく目印：北極星 */
+  .node.star { cursor: pointer; }
+  .node.star path { fill: rgba(106,168,240,.22); stroke: var(--blue); stroke-width: 1.2; filter: url(#soft); }
+  .node.star:hover path { fill: rgba(106,168,240,.5); }
+  .node text.lbl.starlbl { fill: var(--blue); font-size: 11px; opacity: .85; }
+  /* SATO の入口：便りを持たない、四角い札 */
+  .node.gate { cursor: pointer; }
+  .node.gate rect { fill: #0b0b0b; stroke: var(--gc); stroke-width: 1.6; }
+  .node.gate:hover rect { fill: #1a1a1a; }
+  .node text.icon { font-size: 15px; text-anchor: middle; }
+  .node text.lbl.gatelbl { fill: var(--gc); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  /* 銀河：巣は小さな星に */
+  .galaxy .node { touch-action: none; }
+  .galaxy .node.nest circle { fill: #0d1828; stroke: #9cc3f0; stroke-width: 1; }
+  .galaxy .node.fresh7 circle { fill: #15263b; }
+  .galaxy .node.fresh1 circle { fill: #2f6fb8; filter: url(#glow); }
+  .galaxy .node text.lbl { font-size: 11px; fill: #d6d6d6; paint-order: stroke; stroke: #000; stroke-width: 4px; stroke-linejoin: round; }
+  .galaxy .node.start circle { stroke: var(--blue); stroke-width: 2; }
+  .legend .star::before { display: none; }
+  .legend .star b { color: var(--blue); margin-right: 6px; }
+  .legend .gate::before { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid #b9b2a6; }
   #collected { color: var(--dim); font-size: 12px; text-align: center; margin-top: 4px; }
   footer { text-align: center; color: var(--dim); font-size: 12px; padding: 32px 16px 48px; }
   footer a { color: var(--sub); }
@@ -140,6 +169,10 @@
     <a id="backHome" href="./commons.html" hidden>DyXisから見る</a>
   </form>
   <div id="status">巣をたどっています…</div>
+  <div id="view" role="group" aria-label="地図の見方">
+    <button type="button" data-v="rings" aria-pressed="true">読む｜同心円</button>
+    <button type="button" data-v="galaxy" aria-pressed="false">眺める｜銀河</button>
+  </div>
   <svg id="map" viewBox="0 0 800 560" role="img" aria-label="Nestのつながり">
     <defs>
       <marker id="arr" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -148,7 +181,10 @@
       <marker id="arrM" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
         <path d="M0,0 L10,5 L0,10 z" fill="#6aa8f0"/>
       </marker>
+      <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="soft" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
+    <g id="sky"></g>
     <g id="edges"></g>
     <g id="nodes"></g>
   </svg>
@@ -157,6 +193,8 @@
     <span class="m">相互参照</span>
     <span class="x">取得できなかった巣</span>
     <span class="far">2段目の巣</span>
+    <span class="star"><b>✦</b>DyXis（目印の星。線は薄く）</span>
+    <span class="gate">SATOの入口（となりの巣｜Tonarinos）</span>
     <span class="fresh f1">24時間以内に新着</span>
     <span class="fresh f7">7日以内に新着</span>
     <span class="go"><b class="pg"></b>大きい丸を押すと、その巣のページへ</span>
@@ -174,6 +212,8 @@
   updated は自己申告の日付。表示の差は「記載された更新日から取得時点までの経過」。<br>
   巣のカードに並ぶ小さな札は、その巣が札に書いた「リンク」（札を持たない、ほかの場所）。<br>
   地図に大きく描くのは、起点と、起点が札に書いた巣（1段目）。その巣たちが書いた巣（2段目）は小さな 🐜 の丸で描き、その先は数だけ数える。新着を仕入れるのは1段目まで。<br>
+  「読む」は、起点をまんなかに、1段目・2段目を外へ同心円に並べた地図。「眺める」は、線を引き合うばねにして巣どうしを寄せた銀河で、開くたびに少し形が変わる。星は指で動かせる。<br>
+  DyXis は巣ではなく目印なので ✦ の星で描き、DyXis との線は薄くする。名前に SATO を持つ札は、便りを持たない町の入口として四角で描く。<br>
   新着は、別荘が一日二回、各巣の feeds から仕入れたもの。「公開」は記事の側の時刻、「仕入れ」は別荘が取りに行った時刻。<br>
   円の色は、仕入れた時点でいちばん新しい記事の公開がどれだけ前だったか。巣が動いたかどうかの目安で、誰かが読んだかどうかではない。</p>
   <nav class="site"><a href="./">入口</a> ・ <a href="guide.html">はじめての方へ</a> ・ <a href="maker.html">巣をつくる</a> ・ <b>地図（Commons）</b> ・ <a href="concept.html">基本構想</a> ・ <a href="NEST-SPEC.html">仕様案</a></nav>
@@ -233,87 +273,288 @@
   }
 
   const isFar = n => (n.depth || 0) >= 2;
-  function layout() {
-    const list = [...nodes.values()];
-    const cx = 400, cy = 280, R = 190, R2 = 300;
-    const near = list.filter(n => !isFar(n));
-    const ring = [near.find(n => n.url === START), ...near.filter(n => n.url !== START)].filter(Boolean);
-    const pos = new Map(), ang = new Map();
-    ring.forEach((n, i) => {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(ring.length, 1);
+  // DyXis は巣ではなく目印（北極星）。名前に SATO を持つ札は、町の入口（便りを持たない四角い札）
+  const STAR = norm(HOME);
+  const isStar = n => n.url === STAR;
+  const isGate = n => !isStar(n) && /SATO/.test(String(n.name || ""));
+  const kindOf = n => isStar(n) ? "star" : isGate(n) ? "gate" : isFar(n) ? "far" : "nest";
+  const PICT = /^\s*(\p{Extended_Pictographic}\uFE0F?)\s*/u;
+  const GATE_COLOR = { "⛰": "#b9b2a6", "🌊": "#3fb8a8", "☁": "#8fd3ff", "🪷": "#e59ac0" };
+  const gateIcon = n => { const m = String(n.name).match(PICT); return m ? m[1] : "🪧"; };
+  const gateColor = n => GATE_COLOR[gateIcon(n).replace("\uFE0F", "")] || "#c9a86a";
+  const shortName = n => {
+    let s = String(n.name).split("｜")[0];
+    if (isGate(n)) s = s.replace(PICT, "");
+    return s.slice(0, 10);
+  };
+
+  // 見方：rings（読む・同心円）／galaxy（眺める・銀河）
+  let VIEW = (() => {
+    const v = params.get("view");
+    if (v) return v === "galaxy" ? "galaxy" : "rings";
+    try { return localStorage.getItem("dyxis.view") === "galaxy" ? "galaxy" : "rings"; } catch { return "rings"; }
+  })();
+  const CX = 400, CY = 280;
+  const svg = document.getElementById("map");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function radius(n) {
+    const k = kindOf(n), g = VIEW === "galaxy";
+    if (k === "star") return 15;
+    if (k === "gate") return g ? 14 : 19;
+    if (k === "far") return g ? 9 : 13;
+    return g ? 20 : 34;
+  }
+
+  // ---- 読む：起点をまんなかに、1段目・2段目を外へ ----
+  let R1 = 190, R2 = 310;
+  function ringsLayout() {
+    const list = [...nodes.values()], pos = new Map(), ang = new Map();
+    if (nodes.has(START)) pos.set(START, { x: CX, y: CY });
+    const order = n => isStar(n) ? 2 : isGate(n) ? 1 : 0;   // 巣 → SATO の入口 → 星 の順に並べる
+    const ring1 = list.filter(n => n.url !== START && !isFar(n)).sort((a, b) => order(a) - order(b));
+    R1 = Math.max(190, ring1.length * 92 / (2 * Math.PI)); R2 = R1 + 125;
+    ring1.forEach((n, i) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(ring1.length, 1);
       ang.set(n.url, a);
-      pos.set(n.url, { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) });
+      pos.set(n.url, { x: CX + R1 * Math.cos(a), y: CY + R1 * Math.sin(a) });
     });
-    // 2段目：はじめて書いた1段目の巣の外側に、小さく並べる
-    const kids = new Map();
+    // 2段目：書いた1段目の巣（DyXis より、ほかの巣を優先）の向きに寄せて、外の輪に等しい間隔で並べる
+    const parent = new Map();
     for (const [from, to] of edges) {
-      const t = nodes.get(to);
+      const t = nodes.get(to), f = nodes.get(from);
       if (!t || !isFar(t) || !ang.has(from)) continue;
-      if ([...kids.values()].some(a => a.includes(to))) continue;
-      if (!kids.has(from)) kids.set(from, []);
-      kids.get(from).push(to);
+      if (!parent.has(to) || (isStar(nodes.get(parent.get(to))) && !isStar(f))) parent.set(to, from);
     }
-    const slot = (2 * Math.PI) / Math.max(ring.length, 1);
-    for (const [from, arr] of kids) {
-      arr.forEach((u, i) => {
-        const a = ang.get(from) + (arr.length === 1 ? 0 : (i / (arr.length - 1) - 0.5) * slot * 0.8);
-        pos.set(u, { x: cx + R2 * Math.cos(a), y: cy + R2 * Math.sin(a), a });
-      });
+    const far = [...parent.entries()].map(([u, f], i) => ({ u, t: ang.get(f), i })).sort((a, b) => a.t - b.t || a.i - b.i);
+    if (far.length) {
+      const step = 2 * Math.PI / far.length;
+      let sx = 0, sy = 0;
+      far.forEach((k, i) => { sx += Math.cos(k.t - step * i); sy += Math.sin(k.t - step * i); });
+      const base = Math.atan2(sy, sx);
+      far.forEach((k, i) => { const a = base + step * i; pos.set(k.u, { x: CX + R2 * Math.cos(a), y: CY + R2 * Math.sin(a) }); });
     }
+    const rest = list.filter(n => !pos.has(n.url));
+    rest.forEach((n, i) => {
+      const a = (2 * Math.PI * (i + 0.5)) / rest.length;
+      pos.set(n.url, { x: CX + R2 * Math.cos(a), y: CY + R2 * Math.sin(a) });
+    });
     return pos;
   }
 
-  function draw() {
-    const pos = layout(), rr = u => (nodes.get(u) && isFar(nodes.get(u))) ? 12 : 34;
-    const key = (a, b) => a + "→" + b;
-    const set = new Set(edges.map(([a, b]) => key(a, b)));
-    const done = new Set();
-    let eh = "";
+  // ---- 線（向きのある線を、相互参照なら一本にまとめる）----
+  let E = [];
+  function edgeList() {
+    const key = (a, b) => a + "→" + b, set = new Set(edges.map(([a, b]) => key(a, b))), done = new Set(), out = [];
     for (const [a, b] of edges) {
-      if (a === b || done.has(key(a, b))) continue;
+      if (a === b || done.has(key(a, b)) || !nodes.has(a) || !nodes.has(b)) continue;
       const mutual = set.has(key(b, a));
       done.add(key(a, b)); if (mutual) done.add(key(b, a));
-      const p = pos.get(a), q = pos.get(b); if (!p || !q) continue;
-      const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
-      const ra = rr(a), rb = rr(b);
-      const x1 = p.x + dx / d * ra, y1 = p.y + dy / d * ra, x2 = q.x - dx / d * (rb + 2), y2 = q.y - dy / d * (rb + 2);
-      eh += mutual
-        ? `<line class="edge mutual" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-start="url(#arrM)" marker-end="url(#arrM)"/>`
-        : `<line class="edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#arr)"/>`;
+      const na = nodes.get(a), nb = nodes.get(b);
+      const light = isStar(na) || isStar(nb), gate = !light && (isGate(na) || isGate(nb));
+      out.push({ a, b, mutual, light, gate });
     }
-    document.getElementById("edges").innerHTML = eh;
+    return out;
+  }
 
+  // ---- 場面をつくる（形は一度だけ。位置は place で動かす）----
+  function build() {
+    svg.classList.toggle("galaxy", VIEW === "galaxy");
+    document.querySelectorAll("#view button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === VIEW)));
+    E = edgeList();
+    document.getElementById("edges").innerHTML = E.map(e => {
+      const cls = ["edge", e.mutual && !e.light ? "mutual" : "", e.light ? "light" : "", e.gate ? "gate" : ""].join(" ");
+      const mk = e.light ? "" : e.mutual ? ` marker-start="url(#arrM)" marker-end="url(#arrM)"` : ` marker-end="url(#arr)"`;
+      return `<path class="${cls}"${mk}/>`;
+    }).join("");
     let nh = "";
     for (const n of nodes.values()) {
-      const p = pos.get(n.url); if (!p) continue;
-      const far = isFar(n);
-      const cls = ["node", n.url === START ? "start" : "", n.ok ? "" : "missing", far ? "far" : freshness(n.url)].join(" ");
-      const label = String(n.name).split("｜")[0].slice(0, 10);
-      // 2段目の名前は、円の外側（地図の中心から離れる向き）に置いて、線と重ならないようにする
-      let tx = p.x, ty = p.y + 4, anchor = "middle";
-      if (far) {
-        const a = p.a ?? Math.atan2(p.y - 280, p.x - 400), c = Math.cos(a), s = Math.sin(a);
-        tx = p.x + c * 20; ty = p.y + s * 20 + 4;
-        anchor = c > 0.35 ? "start" : c < -0.35 ? "end" : "middle";
-        if (anchor === "middle") ty = p.y + (s < 0 ? -20 : 28);
+      const k = kindOf(n), r = radius(n), g = VIEW === "galaxy";
+      const cls = ["node", k, n.url === START ? "start" : "", n.ok ? "" : "missing", k === "nest" ? freshness(n.url) : ""].join(" ");
+      let shape = "", extra = "", lc = "lbl";
+      if (k === "star") {
+        const s = r, t = r * 0.32;
+        shape = `<path d="M0,${-s} L${t},${-t} L${s},0 L${t},${t} L0,${s} L${-t},${t} L${-s},0 L${-t},${-t} Z"/>`;
+        lc += " starlbl";
+      } else if (k === "gate") {
+        shape = `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="5"/><text class="icon" y="${r * 0.36}">${gateIcon(n)}</text>`;
+        lc += " gatelbl";
+      } else {
+        shape = `<circle r="${r}"/>`;
+        if (k === "far" && !g) extra = `<text class="ant" y="5">🐜</text>`;
+        if (k === "nest" && !g && n.url !== START) extra = `<g class="tomap"><title>この巣から見た地図へ</title><circle class="badge" cx="25" cy="-25" r="11"/><text class="ant" x="25" y="-21">🐜</text></g>`;
       }
-      nh += `<g class="${cls}" data-url="${esc(n.url)}"><title>${esc(n.name)}\n${esc(n.url)}</title>
-        <circle cx="${p.x}" cy="${p.y}" r="${far ? 13 : 34}"/><text x="${tx}" y="${ty}" style="text-anchor:${anchor}">${esc(label)}</text>${far ? `<text class="ant" x="${p.x}" y="${p.y + 5}">🐜</text>` : (n.url === START ? "" : `<g class="tomap"><title>この巣から見た地図へ</title><circle class="badge" cx="${p.x + 25}" cy="${p.y - 25}" r="11"/><text class="ant" x="${p.x + 25}" y="${p.y - 21}">🐜</text></g>`)}</g>`;
+      const style = k === "gate" ? ` style="--gc:${gateColor(n)}"` : "";
+      nh += `<g class="${cls}" data-url="${esc(n.url)}"${style}><title>${esc(n.name)}\n${esc(n.url)}</title>${shape}<text class="${lc}">${esc(k === "star" ? "DyXis" : shortName(n))}</text>${extra}</g>`;
     }
-    const g = document.getElementById("nodes");
-    g.innerHTML = nh;
-    // 描いたものが全部おさまるように、地図の枠を合わせる
-    try {
-      const b = document.getElementById("map").getBBox(), m = 16;
-      const x0 = Math.min(0, b.x - m), y0 = Math.min(0, b.y - m);
-      const x1 = Math.max(800, b.x + b.width + m), y1 = Math.max(560, b.y + b.height + m);
-      document.getElementById("map").setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
-    } catch {}
-    g.querySelectorAll(".node").forEach(el => el.addEventListener("click", ev => {
-      const toMap = el.classList.contains("far") || ev.target.closest(".tomap");
-      location.href = toMap ? viewFrom(el.dataset.url) : pageOf(el.dataset.url);
-    }));
+    document.getElementById("nodes").innerHTML = nh;
   }
+
+  function place(pos) {
+    document.querySelectorAll("#nodes .node").forEach(el => {
+      const n = nodes.get(el.dataset.url), p = pos.get(n.url); if (!p) return;
+      el.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
+      const t = el.querySelector("text.lbl"), k = kindOf(n), r = radius(n);
+      let x = 0, y = 4, anchor = "middle";
+      if (VIEW === "rings" && k === "far") {
+        // 2段目の名前は、地図の中心から離れる向きに置いて、線と重ならないようにする
+        const a = Math.atan2(p.y - CY, p.x - CX), c = Math.cos(a), s = Math.sin(a);
+        x = c * 20; y = s * 20 + 4;
+        anchor = c > 0.35 ? "start" : c < -0.35 ? "end" : "middle";
+        if (anchor === "middle") y = s < 0 ? -20 : 28;
+      } else if (!(VIEW === "rings" && k === "nest")) {
+        y = r + 14;
+      }
+      t.setAttribute("x", x); t.setAttribute("y", y); t.style.textAnchor = anchor;
+    });
+    const paths = document.querySelectorAll("#edges path");
+    E.forEach((e, i) => {
+      const p = pos.get(e.a), q = pos.get(e.b); if (!p || !q) return;
+      const na = nodes.get(e.a), nb = nodes.get(e.b);
+      const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      let c = { x: mx, y: my };
+      // 読む：まんなかを通らない線は外へふくらませて、地図の中心をあける
+      if (VIEW === "rings" && e.a !== START && e.b !== START) {
+        let ux = mx - CX, uy = my - CY, l = Math.hypot(ux, uy);
+        if (l < 1) { ux = -(q.y - p.y); uy = q.x - p.x; l = d; }
+        c = { x: mx + ux / l * d * 0.35, y: my + uy / l * d * 0.35 };
+      }
+      const toward = (o, tgt, rad) => { const dx = tgt.x - o.x, dy = tgt.y - o.y, l = Math.hypot(dx, dy) || 1; return { x: o.x + dx / l * rad, y: o.y + dy / l * rad }; };
+      const s = toward(p, c.x === mx && c.y === my ? q : c, radius(na) + 1);
+      const t = toward(q, c.x === mx && c.y === my ? p : c, radius(nb) + 2);
+      paths[i].setAttribute("d", `M${s.x.toFixed(1)},${s.y.toFixed(1)} Q${c.x.toFixed(1)},${c.y.toFixed(1)} ${t.x.toFixed(1)},${t.y.toFixed(1)}`);
+    });
+  }
+
+  // 描いたものが全部おさまるように、地図の枠を合わせる
+  function fit() {
+    try {
+      const b = document.getElementById("nodes").getBBox(), m = 24;
+      let x0 = Math.min(b.x - m, CX - 400), y0 = Math.min(b.y - m, CY - 280);
+      let x1 = Math.max(b.x + b.width + m, CX + 400), y1 = Math.max(b.y + b.height + m, CY + 280);
+      svg.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+      sky(x0, y0, x1 - x0, y1 - y0);
+    } catch {}
+  }
+  // 銀河の背景の小さな星（毎回同じ並び）
+  function sky(x, y, w, h) {
+    const g = document.getElementById("sky");
+    if (VIEW !== "galaxy") { g.innerHTML = ""; return; }
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    let out = "";
+    for (let i = 0; i < 120; i++) out += `<circle cx="${(x + rnd() * w).toFixed(1)}" cy="${(y + rnd() * h).toFixed(1)}" r="${(0.3 + rnd() * 0.9).toFixed(2)}" opacity="${(0.15 + rnd() * 0.5).toFixed(2)}"/>`;
+    g.innerHTML = out;
+  }
+
+  // ---- 眺める：線をばね、巣を反発しあう玉にして、ひとりでに並ばせる ----
+  let P = null, alpha = 0, raf = 0, drag = null;
+  function tick() {
+    const arr = [...P.values()];
+    for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) {
+      const A = arr[i], B = arr[j];
+      let dx = B.x - A.x, dy = B.y - A.y, d2 = dx * dx + dy * dy;
+      if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
+      if (d2 > 250000) continue;
+      const f = 2600 * alpha * A.m * B.m / d2, d = Math.sqrt(d2);
+      A.vx -= dx / d * f; A.vy -= dy / d * f; B.vx += dx / d * f; B.vy += dy / d * f;
+    }
+    for (const e of E) {
+      const A = P.get(e.a), B = P.get(e.b);
+      const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || 1;
+      const far = isFar(nodes.get(e.a)) || isFar(nodes.get(e.b));
+      const rest = e.light ? 220 : far ? 70 : 105;
+      const k = (e.light ? 0.004 : e.gate ? 0.03 : 0.06) * alpha;   // DyXis への線は、とても弱いばね
+      const f = (d - rest) * k;
+      A.vx += dx / d * f; A.vy += dy / d * f; B.vx -= dx / d * f; B.vy -= dy / d * f;
+    }
+    for (const p of arr) {
+      p.vx += (CX - p.x) * 0.012 * alpha; p.vy += (CY - p.y) * 0.012 * alpha;
+      if (p.fixed) { p.vx = p.vy = 0; continue; }
+      p.vx *= 0.6; p.vy *= 0.6; p.x += p.vx; p.y += p.vy;
+    }
+    alpha = Math.max(alpha * 0.985, 0.02);
+  }
+  // 落ち着いたあとは、銀河がゆっくり回る
+  function drift() {
+    if (calm || drag) return;
+    const a = 0.0005, c = Math.cos(a), s = Math.sin(a);
+    for (const p of P.values()) {
+      if (p.fixed) continue;
+      const dx = p.x - CX, dy = p.y - CY;
+      p.x = CX + dx * c - dy * s; p.y = CY + dx * s + dy * c;
+    }
+  }
+  function loop() {
+    if (alpha > 0.021) tick(); else drift();
+    place(P);
+    raf = (!calm || alpha > 0.021) ? requestAnimationFrame(loop) : 0;
+  }
+  function galaxy() {
+    const p0 = ringsLayout();
+    P = new Map();
+    for (const n of nodes.values()) {
+      const p = p0.get(n.url) || { x: CX, y: CY };
+      const q = { x: p.x * 0.6 + CX * 0.4 + Math.random() * 6, y: p.y * 0.6 + CY * 0.4 + Math.random() * 6, vx: 0, vy: 0, m: isStar(n) ? 0.4 : isFar(n) ? 0.7 : 1 };
+      // DyXis は北の空に留める（北極星）。まわりを回らず、方角だけを示す
+      if (isStar(n)) Object.assign(q, { x: CX, y: CY - 270, pin: true, fixed: true });
+      P.set(n.url, q);
+    }
+    alpha = 1;
+    for (let i = 0; i < (calm ? 400 : 170); i++) tick();
+    place(P); fit();
+    raf = requestAnimationFrame(loop);
+  }
+
+  // 指でつまんで動かす。動かさずに離せば、ふつうに押したことにする
+  const svgPt = ev => { const m = svg.getScreenCTM().inverse(); return { x: ev.clientX * m.a + ev.clientY * m.c + m.e, y: ev.clientX * m.b + ev.clientY * m.d + m.f }; };
+  svg.addEventListener("pointerdown", ev => {
+    if (VIEW !== "galaxy") return;
+    const el = ev.target.closest(".node"); if (!el) return;
+    const p = P.get(el.dataset.url), q = svgPt(ev);
+    drag = { el, p, dx: p.x - q.x, dy: p.y - q.y, sx: ev.clientX, sy: ev.clientY, moved: false };
+    p.fixed = true; el.setPointerCapture(ev.pointerId); ev.preventDefault();
+  });
+  svg.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 5) drag.moved = true;
+    if (!drag.moved) return;
+    const q = svgPt(ev); drag.p.x = q.x + drag.dx; drag.p.y = q.y + drag.dy;
+    alpha = Math.max(alpha, 0.3);
+    if (calm) { tick(); place(P); }
+    else if (!raf) raf = requestAnimationFrame(loop);
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const d = drag; drag = null; d.p.fixed = !!d.p.pin;
+    if (!d.moved) go(d.el, null);
+  };
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", () => { if (drag) { drag.p.fixed = !!drag.p.pin; drag = null; } });
+
+  function go(el, target) {
+    const n = nodes.get(el.dataset.url), k = kindOf(n);
+    const toMap = k === "far" || (target && target.closest(".tomap"));
+    location.href = toMap ? viewFrom(n.url) : pageOf(n.url);
+  }
+  document.getElementById("nodes").addEventListener("click", ev => {
+    if (VIEW === "galaxy") return;   // 銀河では pointerup で扱う
+    const el = ev.target.closest(".node"); if (el) go(el, ev.target);
+  });
+
+  function render() {
+    cancelAnimationFrame(raf); raf = 0; drag = null;
+    build();
+    if (VIEW === "galaxy") galaxy();
+    else { place(ringsLayout()); fit(); }
+  }
+  document.getElementById("view").addEventListener("click", ev => {
+    const b = ev.target.closest("button[data-v]"); if (!b || b.dataset.v === VIEW) return;
+    VIEW = b.dataset.v;
+    try { localStorage.setItem("dyxis.view", VIEW); } catch {}
+    const u = new URL(location.href);
+    if (VIEW === "galaxy") u.searchParams.set("view", "galaxy"); else u.searchParams.delete("view");
+    history.replaceState(null, "", u.href);
+    render();
+  });
 
   // 札の links（リンク）を、小さな札として並べる。http(s) の住所だけ
   function linksOf(d) {
@@ -396,7 +637,7 @@
   // 地図そのものが別のページにある巣は、ページへ行くかわりにその地図へ（DyXis の入口ではなく Commons へ）
   const MAP_PAGE = { "https://ittekiou.github.io/dyxis/": "https://ittekiou.github.io/dyxis/commons.html" };
   function pageOf(u) { return MAP_PAGE[u] || u; }
-  function viewFrom(u) { const x = new URL(location.href); x.search = ""; x.searchParams.set("start", norm(u)); return x.href; }
+  function viewFrom(u) { const x = new URL(location.href); x.search = ""; x.searchParams.set("start", norm(u)); if (VIEW === "galaxy") x.searchParams.set("view", "galaxy"); return x.href; }
   // 出発点の切り替え
   const input = document.getElementById("startUrl");
   if (START !== norm(here)) { input.value = START; document.getElementById("backHome").hidden = false; }
@@ -404,11 +645,12 @@
     e.preventDefault();
     const v = input.value.trim(); if (!v) return;
     const u = new URL(location.href); u.search = ""; u.searchParams.set("start", norm(v));
+    if (VIEW === "galaxy") u.searchParams.set("view", "galaxy");
     location.href = u.href;
   });
 
   Promise.all([crawl(), loadFeeds()]).then(() => {
-    draw(); cards();
+    render(); cards();
     if (FEEDS && FEEDS.collected_at) {
       document.getElementById("collected").textContent = `新着の仕入れ：${fmt(FEEDS.collected_at)}（一日二回）`;
       document.querySelector(".legend").classList.add("has-feeds");
